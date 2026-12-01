@@ -1,8 +1,8 @@
 class Cpc < Formula
   desc "Search and copy development context to your clipboard"
   homepage "https://github.com/coffeedeveloper/cpc"
-  url "https://github.com/coffeedeveloper/cpc/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "c930042f8f9417254a318dd3c2e78f0a3738470120a702033185e92c0a20ca04"
+  url "https://github.com/coffeedeveloper/cpc/archive/refs/tags/v0.2.0.tar.gz"
+  sha256 "b25c470b7d92c916cef809aeb5099886c5828189e358fed8a06df6b4b1189171"
   license "MIT"
   head "https://github.com/coffeedeveloper/cpc.git", branch: "main"
 

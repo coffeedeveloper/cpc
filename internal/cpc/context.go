@@ -5,11 +5,23 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"sort"
 	"strings"
 	"time"
 )
+
+func herdrPaneID() (string, error) {
+	if os.Getenv("HERDR_ENV") != "1" {
+		return "", problem("当前不在 Herdr 中；请在 Herdr 窗格内运行 cpc herdr", "Not running inside Herdr; run cpc herdr in a Herdr pane")
+	}
+	id := os.Getenv("HERDR_PANE_ID")
+	if strings.TrimSpace(id) == "" {
+		return "", problem("Herdr 未提供 HERDR_PANE_ID", "Herdr did not provide HERDR_PANE_ID")
+	}
+	return id, nil
+}
 
 func gitValue(ctx context.Context, dir, kind string) (string, error) {
 	args := []string{"rev-parse", "--verify", "HEAD"}

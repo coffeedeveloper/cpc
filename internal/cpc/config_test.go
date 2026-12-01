@@ -3,9 +3,35 @@ package cpc
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestMenuOrderConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for _, tc := range []struct {
+		data string
+		want []string
+		bad  bool
+	}{
+		{`menu_order = ["herdr", "script", "pwd"]`, []string{"herdr", "script", "pwd"}, false},
+		{`menu_order = []`, []string{}, false},
+		{`menu_order = ["ip", "ip"]`, nil, true},
+		{`menu_order = ["unknown"]`, nil, true},
+		{`menu_order = [""]`, nil, true},
+		{`menu_order = "pwd"`, nil, true},
+	} {
+		if err := os.WriteFile(filepath.Join(home, ".cpc.config.toml"), []byte(tc.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := loadConfig()
+		if (err != nil) != tc.bad || (!tc.bad && !reflect.DeepEqual(got.MenuOrder, tc.want)) {
+			t.Fatalf("%s: %+v, %v", tc.data, got, err)
+		}
+	}
+}
 
 func TestLanguageConfig(t *testing.T) {
 	home := t.TempDir()
@@ -13,8 +39,8 @@ func TestLanguageConfig(t *testing.T) {
 	t.Setenv("LC_ALL", "")
 	t.Setenv("LC_MESSAGES", "")
 	t.Setenv("LANG", "zh_CN.UTF-8")
-	if got, err := loadLanguage(); err != nil || got != zh {
-		t.Fatalf("missing config: %q %v", got, err)
+	if got, err := loadConfig(); err != nil || got.Language != zh {
+		t.Fatalf("missing config: %+v %v", got, err)
 	}
 	path := filepath.Join(home, ".cpc.config.toml")
 	for _, tc := range []struct {
@@ -26,14 +52,14 @@ func TestLanguageConfig(t *testing.T) {
 		{`language = "fr"`, zh, true}, {`language = [`, zh, true}, {`language = 5`, zh, true},
 	} {
 		os.WriteFile(path, []byte(tc.data), 0600)
-		got, err := loadLanguage()
-		if (err != nil) != tc.bad || got != tc.want {
+		got, err := loadConfig()
+		if (err != nil) != tc.bad || got.Language != tc.want {
 			t.Fatalf("%s: %q %v", tc.data, got, err)
 		}
 	}
 	os.Remove(path)
 	os.Mkdir(path, 0700)
-	if _, err := loadLanguage(); err == nil {
+	if _, err := loadConfig(); err == nil {
 		t.Fatal("unreadable config should fail")
 	}
 }

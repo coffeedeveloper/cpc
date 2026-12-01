@@ -53,12 +53,15 @@ make install
 | `cpc pwd` | 当前工作目录的绝对路径 |
 | `cpc branch` | Git 当前分支名 |
 | `cpc commit` | Git HEAD 的完整 commit hash |
+| `cpc herdr` | 当前 Herdr 窗格 ID，供其他窗格通信 |
 | `cpc script` | 先选择任务，再选择要复制的内容 |
 | `cpc script build` | 跳过任务列表，选择 build 的复制内容 |
 | `cpc --print pwd` | 仅输出，不修改剪贴板 |
 | `cpc --help` / `cpc --version` | 帮助 / 版本 |
 
 直接输入中英文关键词即可过滤；多个关键词以空格分隔，忽略英文大小写。使用 **↓ / Ctrl+N** 向下选择、**↑ / Ctrl+P** 向上选择（macOS 同样支持）、**Enter** 确认、**Esc** 返回上一级（主菜单中取消）、**Ctrl+C** 取消。搜索覆盖命令名、中文名称、英文名称、简介及实际值；脚本列表还支持按脚本命令内容搜索。
+
+在 Herdr 内（`HERDR_ENV=1`），主菜单自动显示 Herdr 窗格项，预览并复制环境变量 `HERDR_PANE_ID`（如 `w5:p3`）。也可运行 `cpc herdr` 直接复制，或 `cpc --print herdr` 仅输出；无需安装或调用 Herdr CLI。在 Herdr 外或缺少窗格 ID 时，直接命令会明确报错。该值来自启动进程时继承的环境；跨工作区移动窗格后，如需确认最新 ID，可运行 `herdr pane current --current`。其他窗格可以通过 `herdr agent prompt w5:p3 "消息"` 向该窗格中的 agent 发送消息（请替换为实际 ID）。
 
 例如在包含以下 `package.json` 的目录执行 `cpc script`，搜索并选中 `build` 后，会显示三种内容供选择；仅在选定内容后写入剪贴板，不会运行脚本：
 
@@ -129,7 +132,11 @@ macOS 使用系统 `pbcopy`。Linux 的 Wayland 使用 `wl-copy`（安装 `wl-cl
 
 ```toml
 language = "auto" # auto、zh 或 en
+# 可选：按命令名指定主菜单顺序
+menu_order = ["pwd", "branch", "commit", "script", "herdr", "public-ip", "ip"]
 ```
+
+默认顺序如上，本地 IP 位于末尾。`menu_order` 可以只列出部分选项；未列出的选项按默认顺序追加。省略该配置或设为 `[]` 使用默认顺序。未知或重复的命令名会报错。排序只影响主菜单，不改变子菜单；Herdr 仅在 `HERDR_ENV=1` 时显示，即使将它写入排序配置，在其他终端中也不会显示。项目脚本仍仅在发现支持的项目时显示。
 
 默认 `auto`，依次读取第一个非空的 `LC_ALL`、`LC_MESSAGES`、`LANG`：中文 locale 使用中文，其余（含未设置）使用英文。设置 `zh` 或 `en` 可覆盖系统语言。标题、帮助、说明、状态和应用错误提示只显示一种语言，命令名保持不变，中英文关键词都可搜索。无配置文件时正常运行；无效 TOML、不支持的语言或无法读取的配置会报错。程序不会自动写入配置文件。
 

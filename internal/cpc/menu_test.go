@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,40 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
+
+func TestMainMenuOrder(t *testing.T) {
+	for _, managed := range []string{"", "1"} {
+		t.Setenv("HERDR_ENV", managed)
+		t.Setenv("HERDR_PANE_ID", "w5:p3")
+		for _, custom := range []bool{false, true} {
+			var order []string
+			want := []string{"pwd", "branch", "commit", "script", "herdr", "public-ip", "ip"}
+			if custom {
+				order = []string{"herdr", "script", "pwd"}
+				want = []string{"herdr", "script", "pwd", "branch", "commit", "public-ip", "ip"}
+			}
+			if managed == "" {
+				filtered := []string{}
+				for _, id := range want {
+					if id != "herdr" {
+						filtered = append(filtered, id)
+					}
+				}
+				want = filtered
+			}
+			m := newMainMenu(context.Background(), "/project", en, order...)
+			m = update(m, previewMsg{id: "script", children: []item{{Key: "test"}}})
+			m = update(m, previewMsg{id: "branch", value: "main"})
+			got := []string{}
+			for _, index := range m.visible() {
+				got = append(got, m.rows[index].id)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("Herdr %q, custom %v: got %v, want %v", managed, custom, got, want)
+			}
+		}
+	}
+}
 
 func update(m menuModel, msg tea.Msg) menuModel { next, _ := m.Update(msg); return next.(menuModel) }
 func key(m menuModel, k tea.KeyType) menuModel  { return update(m, tea.KeyMsg{Type: k}) }
@@ -45,11 +80,11 @@ func TestMenuNavigationAndFullValues(t *testing.T) {
 	m = key(m, tea.KeyDown)
 	m = key(m, tea.KeyCtrlN)
 	m = key(m, tea.KeyCtrlP)
-	if m.selectedID() != "pwd" {
+	if m.selectedID() != "commit" {
 		t.Fatal(m.selectedID())
 	}
 	m = key(m, tea.KeyUp)
-	if m.selectedID() != "public-ip" {
+	if m.selectedID() != "branch" {
 		t.Fatal(m.selectedID())
 	}
 	hash := strings.Repeat("a1", 20)
@@ -60,7 +95,7 @@ func TestMenuNavigationAndFullValues(t *testing.T) {
 		t.Fatalf("truncated copy: %q", m.result)
 	}
 	m = newMainMenu(context.Background(), "/"+strings.Repeat("长路径/", 100), zh)
-	full := m.rows[2].value
+	full := m.cwd
 	m = search(m, "working")
 	m = key(m, tea.KeyEnter)
 	if m.result != full {
@@ -113,6 +148,7 @@ func TestScriptSubmenuAndIP(t *testing.T) {
 	}
 	m = newMainMenu(context.Background(), "/project", en)
 	m = update(m, previewMsg{id: "ip", children: []item{{Key: "10.0.0.1", Title: "en0", Description: "IPv4"}, {Key: "2001:db8::1", Title: "en0", Description: "IPv6"}}})
+	m = search(m, "local")
 	m = key(m, tea.KeyEnter)
 	if m.page != "ip" {
 		t.Fatal("expected IP submenu")
@@ -154,7 +190,7 @@ func TestPublicPreviewLoadingRetryAndCancellation(t *testing.T) {
 	m = search(m, "public-ip")
 	model, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = model.(menuModel)
-	if cmd == nil || !m.rows[1].loading {
+	if cmd == nil || !m.rows[m.visible()[m.selected]].loading {
 		t.Fatal("retry did not start")
 	}
 	m = update(m, cmd())

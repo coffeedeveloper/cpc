@@ -99,7 +99,8 @@ func TestGitStates(t *testing.T) {
 }
 
 func TestSearch(t *testing.T) {
-	row := newMainMenu(context.Background(), "/project", en).rows[0]
+	m := search(newMainMenu(context.Background(), "/project", en), "local")
+	row := m.rows[m.visible()[0]]
 	entry := item{Key: row.id, Title: row.title, Description: row.keywords}
 	for _, query := range []string{"本地", "LOCAL ip", "网卡", "ip 本地"} {
 		if !matches(query, entry) {

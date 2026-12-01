@@ -55,7 +55,7 @@ func baseMenu(ctx context.Context, l language) menuModel {
 	input.CharLimit = 512
 	return menuModel{ctx: ctx, lang: l, input: input, width: 80, height: 24, endpoint: publicEndpoint}
 }
-func newMainMenu(ctx context.Context, cwd string, l language) menuModel {
+func newMainMenu(ctx context.Context, cwd string, l language, order ...string) menuModel {
 	m := baseMenu(ctx, l)
 	m.cwd = cwd
 	definitions := []struct{ id, cn, en, cnDesc, enDesc string }{
@@ -78,6 +78,29 @@ func newMainMenu(ctx context.Context, cwd string, l language) menuModel {
 		}
 		m.rows = append(m.rows, r)
 	}
+	if os.Getenv("HERDR_ENV") == "1" {
+		value, err := herdrPaneID()
+		m.rows = append(m.rows, menuRow{
+			id: "herdr", title: l.text("Herdr 窗格", "Herdr pane"),
+			description: l.text("复制当前窗格 ID，供其他窗格通信", "Copy the current pane ID for communication from other panes"),
+			keywords:    "herdr pane terminal id 窗格 终端 标识 通信", value: value, preview: value, err: err,
+		})
+	}
+	rows := make([]menuRow, 0, len(m.rows))
+	seen := make(map[string]bool)
+	for _, id := range append(append([]string{}, order...), defaultMenuOrder...) {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		for _, row := range m.rows {
+			if row.id == id {
+				rows = append(rows, row)
+				break
+			}
+		}
+	}
+	m.rows = rows
 	return m
 }
 func childRows(kind string, entries []item) []menuRow {

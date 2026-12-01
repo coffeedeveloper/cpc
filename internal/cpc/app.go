@@ -53,6 +53,7 @@ func help(l language) string {
   cpc pwd             当前绝对工作目录
   cpc branch          Git 当前分支名
   cpc commit          HEAD 完整提交哈希
+  cpc herdr           当前 Herdr 窗格 ID
   cpc script [name]   选择任务及要复制的内容
 
   --format            script 内容类型：name、command、content
@@ -62,6 +63,7 @@ func help(l language) string {
 
 输入搜索；↓ / Ctrl+N 向下；↑ / Ctrl+P 向上；Enter 确认；Ctrl+C 取消
 配置: ~/.cpc.config.toml，language = "auto"、"zh" 或 "en"
+菜单排序: menu_order = ["pwd", "branch", "commit", "script", "herdr", "public-ip", "ip"]
 `, `cpc — Copy context
 
 Usage: cpc [--print] [--format name|command|content] [command] [value]
@@ -72,6 +74,7 @@ Usage: cpc [--print] [--format name|command|content] [command] [value]
   cpc pwd             Current absolute working directory
   cpc branch          Current Git branch
   cpc commit          Full HEAD commit hash
+  cpc herdr           Current Herdr pane ID
   cpc script [name]   Select a task and what to copy
 
   --format            Script copy format: name, command, content
@@ -81,11 +84,13 @@ Usage: cpc [--print] [--format name|command|content] [command] [value]
 
 Type to search; ↓ / Ctrl+N next; ↑ / Ctrl+P previous; Enter select; Ctrl+C cancel
 Config: ~/.cpc.config.toml, language = "auto", "zh" or "en"
+Menu order: menu_order = ["pwd", "branch", "commit", "script", "herdr", "public-ip", "ip"]
 `)
 }
 
 func Run(ctx context.Context, args []string, version string) (result error) {
-	l, err := loadLanguage()
+	config, err := loadConfig()
+	l := config.Language
 	defer func() {
 		if result != nil && !IsCancelled(result) {
 			result = errors.New(errorText(l, result))
@@ -133,7 +138,7 @@ func Run(ctx context.Context, args []string, version string) (result error) {
 	}
 	var value string
 	if len(positional) == 0 {
-		value, err = runMenu(ctx, newMainMenu(ctx, cwd, l))
+		value, err = runMenu(ctx, newMainMenu(ctx, cwd, l, config.MenuOrder...))
 	} else {
 		command := positional[0]
 		if len(positional) > 2 || (len(positional) == 2 && command != "script" && command != "ip") {
@@ -142,6 +147,8 @@ func Run(ctx context.Context, args []string, version string) (result error) {
 		switch command {
 		case "pwd":
 			value = cwd
+		case "herdr":
+			value, err = herdrPaneID()
 		case "branch", "commit":
 			value, err = gitValue(ctx, cwd, command)
 		case "public-ip":

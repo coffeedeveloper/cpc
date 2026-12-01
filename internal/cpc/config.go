@@ -37,8 +37,15 @@ func systemLanguage() language {
 	return en
 }
 
-func loadLanguage() (language, error) {
-	fallback := systemLanguage()
+var defaultMenuOrder = []string{"pwd", "branch", "commit", "script", "herdr", "public-ip", "ip"}
+
+type appConfig struct {
+	Language  language
+	MenuOrder []string
+}
+
+func loadConfig() (appConfig, error) {
+	fallback := appConfig{Language: systemLanguage()}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fallback, err
@@ -52,21 +59,40 @@ func loadLanguage() (language, error) {
 		return fallback, problem("无法读取配置 %s: %v", "Cannot read config %s: %v", path, err)
 	}
 	var config struct {
-		Language string `toml:"language"`
+		Language  string   `toml:"language"`
+		MenuOrder []string `toml:"menu_order"`
 	}
 	if err := toml.Unmarshal(data, &config); err != nil {
 		return fallback, problem("配置格式错误 %s: %v", "Invalid config %s: %v", path, err)
 	}
 	switch config.Language {
 	case "", "auto":
-		return fallback, nil
 	case "zh":
-		return zh, nil
+		fallback.Language = zh
 	case "en":
-		return en, nil
+		fallback.Language = en
 	default:
 		return fallback, problem("配置 language 不支持 %q（可选 auto、zh、en）", "Unsupported language %q (expected auto, zh, en)", config.Language)
 	}
+	seen := make(map[string]bool)
+	for _, id := range config.MenuOrder {
+		known := false
+		for _, valid := range defaultMenuOrder {
+			if id == valid {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return fallback, problem("配置 menu_order 包含未知选项 %q", "Config menu_order contains unknown option %q", id)
+		}
+		if seen[id] {
+			return fallback, problem("配置 menu_order 包含重复选项 %q", "Config menu_order contains duplicate option %q", id)
+		}
+		seen[id] = true
+	}
+	fallback.MenuOrder = config.MenuOrder
+	return fallback, nil
 }
 
 type translatedError struct{ cn, english error }
